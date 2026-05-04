@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Star Wars: True or False — A Galactic Quiz</title>
+<style>
+  /* ============================================================
+     RESET & BASE
+     ============================================================ */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --yellow:        #ffe81f;
+    --yellow-soft:   #fff7a8;
+    --yellow-glow:   rgba(255, 232, 31, 0.55);
+    --blue:          #4ec9ff;
+    --blue-glow:     rgba(78, 201, 255, 0.6);
+    --green:         #5fff8a;
+    --green-deep:    #1d7a2b;
+    --red:           #ff5a4d;
+    --red-deep:      #8a1a13;
+    --bg-1:          #02030a;
+    --bg-2:          #0a0a1f;
+    --bg-3:          #1a0d2e;
+    --text:          #f4f4ff;
+    --text-dim:      #a8a8c8;
+  }
+
+  html, body {
+    height: 100%;
+    overflow-x: hidden;
+    color: var(--text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+    background: radial-gradient(ellipse at top, var(--bg-3) 0%, var(--bg-2) 40%, var(--bg-1) 100%);
+    -webkit-font-smoothing: antialiased;
+  }
+  body { user-select: none; -webkit-tap-highlight-color: transparent; }
+
+  /* ============================================================
+     STARFIELD (3 parallax layers)
+     ============================================================ */
+  .star-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .star-layer canvas { width: 100%; height: 100%; display: block; }
+
+  /* Distant nebula glow */
+  .nebula {
+    position: fixed;
+    inset: -20%;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 40% 30% at 20% 30%, rgba(78, 80, 200, 0.15), transparent 60%),
+      radial-gradient(ellipse 35% 25% at 80% 70%, rgba(200, 60, 120, 0.10), transparent 60%),
+      radial-gradient(ellipse 30% 20% at 60% 20%, rgba(255, 200, 80, 0.06), transparent 60%);
+    filter: blur(40px);
+    animation: nebulaShift 30s ease-in-out infinite alternate;
+  }
+  @keyframes nebulaShift {
+    0%   { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(2%, -1%) scale(1.05); }
+  }
+
+  /* ============================================================
+     LAYOUT
+     ============================================================ */
+  .stage {
+    position: relative;
+    z-index: 2;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 20px 40px;
+  }
+
+  /* ============================================================
+     HYPERSPACE OPENING ANIMATION
+     ============================================================ */
+  .hyperspace {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: #000;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.45s ease-in;
+  }
+  .hyperspace canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .hyperspace.active { opacity: 1; }
+  .hyperspace.done {
+    opacity: 0;
+    transition: opacity 0.7s ease-out;
+  }
+  .hyper-flash {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, #ffffff 0%, rgba(200, 230, 255, 0.6) 25%, transparent 65%);
+    opacity: 0;
+    pointer-events: none;
+    mix-blend-mode: screen;
+  }
+  .hyper-flash.flash { animation: hyperFlash 0.6s ease-out forwards; }
+  @keyframes hyperFlash {
+    0%   { opacity: 0; transform: scale(0.4); }
+    25%  { opacity: 1; transform: scale(1.1); }
+    100% { opacity: 0; transform: scale(2); }
+  }
+
+  /* ============================================================
+     INTRO SCREEN
+     ============================================================ */
+  .intro {
+    text-align: center;
+    max-width: 720px;
+    margin: auto 0;
+  }
+
+  /* All intro elements start hidden; revealed once .intro.animate is set */
+  .intro .pretitle,
+  .intro h1,
+  .intro .tagline,
+  .intro p,
+  .intro .saber-btn {
+    opacity: 0;
+  }
+
+  .intro .pretitle {
+    font-family: 'Helvetica Neue', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-size: clamp(0.75rem, 2vw, 1rem);
+    letter-spacing: 0.6em;
+    color: var(--blue);
+    text-transform: uppercase;
+    margin-bottom: 18px;
+  }
+  .intro.animate .pretitle {
+    animation: introFade 0.8s 0s ease-out forwards;
+  }
+
+  .intro h1 {
+    font-family: 'Helvetica Neue', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-weight: 900;
+    font-size: clamp(2.4rem, 8vw, 5.5rem);
+    line-height: 1;
+    letter-spacing: 0.04em;
+    color: var(--yellow);
+    text-shadow:
+      0 0 20px var(--yellow-glow),
+      0 0 50px rgba(255, 232, 31, 0.25),
+      0 4px 0 rgba(0,0,0,0.3);
+    margin-bottom: 8px;
+    transform-origin: center center;
+    will-change: transform, opacity, filter;
+  }
+  /* The legendary Star Wars title warp-in */
+  .intro.animate h1 {
+    animation: titleWarp 1.6s 0.15s cubic-bezier(0.45, 0, 0.25, 1) forwards;
+  }
+  @keyframes titleWarp {
+    0%   { opacity: 0; transform: scale(0.02); filter: blur(8px); }
+    30%  { opacity: 1; }
+    70%  { filter: blur(0); }
+    85%  { transform: scale(1.03); text-shadow: 0 0 60px var(--yellow), 0 0 120px var(--yellow-glow), 0 4px 0 rgba(0,0,0,0.3); }
+    100% { opacity: 1; transform: scale(1); filter: blur(0);
+           text-shadow: 0 0 20px var(--yellow-glow), 0 0 50px rgba(255, 232, 31, 0.25), 0 4px 0 rgba(0,0,0,0.3); }
+  }
+
+  .intro .tagline {
+    font-family: 'Helvetica Neue', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-size: clamp(1rem, 2.5vw, 1.4rem);
+    letter-spacing: 0.3em;
+    color: var(--yellow-soft);
+    margin-bottom: 30px;
+    text-transform: uppercase;
+    display: inline-block;
+    position: relative;
+  }
+  /* Lightsaber-wipe reveal for the tagline */
+  .intro.animate .tagline {
+    animation: taglineWipe 0.85s 1.55s cubic-bezier(0.5, 0, 0.25, 1) forwards;
+  }
+  @keyframes taglineWipe {
+    0%   { opacity: 1; clip-path: inset(0 100% 0 0); }
+    100% { opacity: 1; clip-path: inset(0 0 0 0); }
+  }
+  /* Glowing leading edge that sweeps across as the tagline reveals */
+  .intro .tagline::after {
+    content: '';
+    position: absolute;
+    top: -4px; bottom: -4px;
+    left: 0;
+    width: 4px;
+    background: #fff;
+    box-shadow: 0 0 12px #fff, 0 0 24px var(--yellow), 0 0 40px var(--yellow-glow);
+    opacity: 0;
+    border-radius: 4px;
+  }
+  .intro.animate .tagline::after {
+    animation: taglineEdge 0.85s 1.55s cubic-bezier(0.5, 0, 0.25, 1) forwards;
+  }
+  @keyframes taglineEdge {
+    0%   { left: 0;    opacity: 0; }
+    10%  { opacity: 1; }
+    90%  { opacity: 1; }
+    100% { left: 100%; opacity: 0; }
+  }
+
+  .intro p {
+    font-size: clamp(1rem, 2.2vw, 1.15rem);
+    color: var(--text-dim);
+    line-height: 1.6;
+    max-width: 540px;
+    margin: 0 auto 36px;
+  }
+  .intro.animate p {
+    animation: introFade 0.8s 2.2s ease-out forwards;
+  }
+  .intro.animate .saber-btn {
+    animation: introFade 0.8s 2.5s ease-out forwards;
+  }
+
+  @keyframes introFade {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Begin button: lightsaber hilt + ignited blade */
+  .saber-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: 'Helvetica Neue', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-weight: 700;
+    font-size: clamp(1rem, 2.5vw, 1.2rem);
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: #fff;
+    transition: transform 0.2s ease;
+  }
+  .saber-btn:hover { transform: translateY(-3px) scale(1.02); }
+  .saber-btn:active { transform: translateY(0) scale(0.98); }
+
+  .saber-hilt {
+    background: linear-gradient(180deg, #6a6a78 0%, #2a2a35 50%, #1a1a22 100%);
+    border: 1px solid #444;
+    border-radius: 6px;
+    padding: 14px 22px;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.2),
+      inset 0 -2px 4px rgba(0,0,0,0.5),
+      0 4px 12px rgba(0,0,0,0.5);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .saber-hilt::before {
+    content: '';
+    width: 8px;
+    height: 24px;
+    background: repeating-linear-gradient(90deg, #444 0 2px, #1a1a1a 2px 4px);
+    border-radius: 2px;
+  }
+
+  .saber-blade {
+    width: 0;
+    height: 6px;
+    /* Bright white core fading into saber color, with a rounded tip */
+    background: linear-gradient(90deg, #ffffff 0%, #e8f6ff 18%, var(--blue) 60%, var(--blue) 100%);
+    border-radius: 0 3px 3px 0;
+    box-shadow:
+      0 0 8px #fff,
+      0 0 16px var(--blue),
+      0 0 32px var(--blue-glow),
+      0 0 60px var(--blue-glow);
+    transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: width;
+  }
+  .saber-btn:hover .saber-blade,
+  .saber-btn.ignited .saber-blade { width: 320px; }
+
+  @media (max-width: 640px) {
+    .saber-btn:hover .saber-blade,
+    .saber-btn.ignited .saber-blade { width: 200px; }
+  }
+  @media (max-width: 420px) {
+    .saber-btn:hover .saber-blade,
+    .saber-btn.ignited .saber-blade { width: 140px; }
+  }
+
+  /* ============================================================
+     QUIZ HEADER (during quiz)
+     ============================================================ */
+  .quiz-header {
+    width: 100%;
+    max-width: 820px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 28px;
+    gap: 16px;
+  }
+  .quiz-title {
+    font-family: 'Helvetica Neue', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-weight: 700;
+    font-size: clamp(0.85rem, 2vw, 1rem);
+    color: var(--yellow);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    text-shadow: 0 0 15px var(--yellow-glow);
+    white-space: nowrap;
+  }
+
+  .progress-wrap {
+    flex: 1;
+    max-width: 520px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .progress-label {
+    font-family: 'Helvetica Neue', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-size: 0.72rem;
+    letter-spacing: 0.25em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    text-align: right;
+  }
+  .progress-label strong { color: var(--yellow); }
+  .progress-track {
+    height: 6px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    overflow: hidden;
+    position: relative;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--blue), var(--yellow));
+    border-radius: 999px;
+    box-shadow: 0 0 12px var(--yellow-glow);
+    transition: width 0.6s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  /* ============================================================
+     CARD
+     ============================================================ */
+  .card-wrap {
+    width: 100%;
+    max-width: 820px;
+    perspective: 1200px;
+  }
+
+  .card {
+    position: relative;
+    background:
+      linear-gradient(135deg, rgba(10, 12, 30, 0.92), rgba(20, 10, 40, 0.92));
+    border-radius: 24px;
+    padding: 44px 36px 36px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow:
+      0 0 0 1px rgba(255, 232, 31, 0.15),
+      0 20px 60px rgba(0, 0, 0, 0.6),
+      0 0 80px rgba(255, 232, 31, 0.08);
+    overflow: hidden;
+    animation: cardEnter 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes cardEnter {
+    0%   { opacity: 0; transform: translateY(20px) rotateX(-4deg); }
+    100% { opacity: 1; transform: translateY(0) rotateX(0); }
+  }
+
+  /* Animated gradient border */
+  .card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 24px;
+    padding: 2px;
+    background: conic-gradient(
+      from 0deg,
+      var(--yellow) 0deg,
+      transparent 60deg,
+      var(--blue) 180deg,
+      transparent 240deg,
+      var(--yellow) 360deg
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+            mask-composite: exclude;
+    opacity: 0.7;
+    animation: borderSpin 8s linear infinite;
+    pointer-events: none;
+  }
+  @keyframes borderSpin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* Subtle interior glow */
+  .card::after {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle at 50% 0%, rgba(255, 232, 31, 0.08), transparent 50%);
+    pointer-events: none;
+  }
+
+  .card-inner {
+    position: relative;
+    z-index: 1;
+  }
+
+  .card.exiting {
+    animation: cardExit 0.35s ease-in forwards;
+  }
+  @keyframes cardExit {
+    to { opacity: 0; transform: translateY(-20px) scale(0.97); }
+  }
+
+  .q-tag {
+    display: inline-block;
+    font-family: 'Helvetica Neue', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-size: 0.72rem;
+    letter-spacing: 0.4em;
+    color: var(--yellow);
+    text-transform: uppercase;
+    padding: 6px 14px;
+    border: 1px solid rgba(255, 232, 31, 0.4);
+    border-radius: 999px;
+    margin-bottom: 22px;
+    background: rgba(255, 232, 31, 0.06);
+  }
+
+  .question {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+    font-weight: 700;
+    color: #fff;
+    font-size: clamp(1.4rem, 3.6vw, 2rem);
+    line-height: 1.35;
+    margin-bottom: 38px;
+    text-align: center;
+    min-height: 6rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-wrap: balance;
+  }
+
+  /* ============================================================
+     ANSWER BUTTONS (lightsaber-style)
+     ============================================================ */
+  .answers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+
+  .ans {
+    position: relative;
+    padding: 22px 16px;
+    border: 2px solid transparent;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    cursor: pointer;
+    transition:
+      transform 0.2s ease,
+      background 0.2s ease,
+      border-color 0.2s ease,
+      box-shadow 0.2s ease;
+    font-family: 'Helvetica Neue', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-weight: 700;
+    font-size: clamp(1.1rem, 2.5vw, 1.4rem);
+    letter-spacing: 0.2em;
+    color: #fff;
+    text-transform: uppercase;
+    overflow: hidden;
+  }
+  .ans .icon {
+    display: inline-block;
+    margin-right: 10px;
+    font-size: 1.2em;
+    vertical-align: middle;
+  }
+
+  .ans-true {
+    border-color: rgba(95, 255, 138, 0.4);
+    background:
+      linear-gradient(180deg, rgba(95, 255, 138, 0.12), rgba(95, 255, 138, 0.04));
+  }
+  .ans-true:hover:not(:disabled) {
+    background: linear-gradient(180deg, rgba(95, 255, 138, 0.25), rgba(95, 255, 138, 0.08));
+    border-color: var(--green);
+    box-shadow: 0 0 30px rgba(95, 255, 138, 0.4), inset 0 0 20px rgba(95, 255, 138, 0.15);
+    transform: translateY(-3px);
+  }
+
+  .ans-false {
+    border-color: rgba(255, 90, 77, 0.4);
+    background:
+      linear-gradient(180deg, rgba(255, 90, 77, 0.12), rgba(255, 90, 77, 0.04));
+  }
+  .ans-false:hover:not(:disabled) {
+    background: linear-gradient(180deg, rgba(255, 90, 77, 0.25), rgba(255, 90, 77, 0.08));
+    border-color: var(--red);
+    box-shadow: 0 0 30px rgba(255, 90, 77, 0.4), inset 0 0 20px rgba(255, 90, 77, 0.15);
+    transform: translateY(-3px);
+  }
+
+  .ans:active:not(:disabled) { transform: translateY(0) scale(0.98); }
+
+  .ans:disabled { cursor: not-allowed; opacity: 0.55; }
+
+  /* States after answering */
+  .ans.is-correct {
+    border-color: var(--green) !important;
+    background: linear-gradient(180deg, rgba(95, 255, 138, 0.35), rgba(95, 255, 138, 0.12)) !important;
+    box-shadow: 0 0 40px rgba(95, 255, 138, 0.6), inset 0 0 30px rgba(95, 255, 138, 0.25) !important;
+    opacity: 1 !important;
+    animation: pulseGreen 0.6s ease-out;
+  }
+  @keyframes pulseGreen {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.04); }
+    100% { transform: scale(1); }
+  }
+  .ans.is-wrong {
+    border-color: var(--red) !important;
+    background: linear-gradient(180deg, rgba(255, 90, 77, 0.35), rgba(255, 90, 77, 0.12)) !important;
+    box-shadow: 0 0 40px rgba(255, 90, 77, 0.5) !important;
+    opacity: 1 !important;
+    animation: shakeWrong 0.4s ease-in-out;
+  }
+  @keyframes shakeWrong {
+    0%, 100% { transform: translateX(0); }
+    20%      { transform: translateX(-8px); }
+    40%      { transform: translateX(8px); }
+    60%      { transform: translateX(-5px); }
+    80%      { transform: translateX(5px); }
+  }
+
+  /* ============================================================
+     FEEDBACK PANEL
+     ============================================================ */
+  .feedback {
+    margin-top: 28px;
+    padding: 22px 24px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+    pointer-events: none;
+  }
+  .feedback.visible {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+  .feedback.correct {
+    background: linear-gradient(135deg, rgba(95, 255, 138, 0.10), rgba(95, 255, 138, 0.02));
+    border-color: rgba(95, 255, 138, 0.35);
+  }
+  .feedback.wrong {
+    background: linear-gradient(135deg, rgba(255, 90, 77, 0.10), rgba(255, 90, 77, 0.02));
+    border-color: rgba(255, 90, 77, 0.35);
+  }
+  .verdict {
+    font-family: 'Helvetica Neue', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-weight: 700;
+    font-size: clamp(1.05rem, 2.4vw, 1.2rem);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .feedback.correct .verdict { color: var(--green); }
+  .feedback.wrong   .verdict { color: var(--red); }
+  .explanation {
+    font-size: clamp(1rem, 2.2vw, 1.1rem);
+    line-height: 1.6;
+    color: var(--text);
+  }
+
+  /* Next button */
+  .next-row {
+    margin-top: 22px;
+    display: flex;
+    justify-content: center;
+    min-height: 56px;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.35s 0.1s ease, transform 0.35s 0.1s ease;
+    pointer-events: none;
+  }
+  .next-row.visible {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+  .next-btn {
+    font-family: 'Helvetica Neue', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-weight: 700;
+    font-size: 0.95rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    padding: 14px 32px;
+    border-radius: 999px;
+    border: 2px solid var(--yellow);
+    background: linear-gradient(180deg, rgba(255, 232, 31, 0.18), rgba(255, 232, 31, 0.06));
+    color: var(--yellow);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 0 20px rgba(255, 232, 31, 0.2);
+  }
+  .next-btn:hover {
+    background: linear-gradient(180deg, rgba(255, 232, 31, 0.35), rgba(255, 232, 31, 0.12));
+    box-shadow: 0 0 30px var(--yellow-glow);
+    transform: translateY(-2px);
+  }
+  .next-btn:active { transform: translateY(0) scale(0.98); }
+  .next-btn .arrow {
+    display: inline-block;
+    margin-left: 8px;
+    transition: transform 0.2s ease;
+  }
+  .next-btn:hover .arrow { transform: translateX(4px); }
+
+  /* ============================================================
+     FINAL SCREEN
+     ============================================================ */
+  .final {
+    text-align: center;
+    padding: 20px 10px;
+    animation: fadeUp 0.6s ease-out;
+  }
+  .final .holo-icon {
+    font-size: clamp(3.5rem, 10vw, 5.5rem);
+    margin-bottom: 18px;
+    display: inline-block;
+    filter: drop-shadow(0 0 20px var(--yellow-glow));
+    animation: float 3s ease-in-out infinite;
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-8px); }
+  }
+  .final h2 {
+    font-family: 'Helvetica Neue', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-weight: 900;
+    font-size: clamp(2rem, 6vw, 3rem);
+    color: var(--yellow);
+    letter-spacing: 0.1em;
+    margin-bottom: 16px;
+    text-shadow: 0 0 30px var(--yellow-glow);
+  }
+  .final .blurb {
+    font-size: clamp(1.05rem, 2.4vw, 1.2rem);
+    color: var(--text-dim);
+    max-width: 540px;
+    margin: 0 auto 32px;
+    line-height: 1.6;
+  }
+
+  /* ============================================================
+     SPARKLE / EFFECT LAYER
+     ============================================================ */
+  .fx-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+    overflow: hidden;
+  }
+  .spark {
+    position: absolute;
+    font-size: 1.6rem;
+    animation: sparkRise 1.6s ease-out forwards;
+    will-change: transform, opacity;
+  }
+  @keyframes sparkRise {
+    0%   { opacity: 0; transform: translate(0, 0) scale(0.4) rotate(0deg); }
+    15%  { opacity: 1; }
+    100% { opacity: 0; transform: translate(var(--dx, 0), -180px) scale(1.3) rotate(360deg); }
+  }
+
+  /* ============================================================
+     UTILITIES
+     ============================================================ */
+  .hidden { display: none !important; }
+
+  /* Footer / hint */
+  .hint {
+    margin-top: 24px;
+    font-size: 0.78rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    opacity: 0.6;
+    text-align: center;
+    font-family: 'Helvetica Neue', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  }
+  .hint kbd {
+    display: inline-block;
+    padding: 2px 7px;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 4px;
+    background: rgba(255,255,255,0.05);
+    font-size: 0.75rem;
+    margin: 0 2px;
+    font-family: inherit;
+  }
+
+  /* ============================================================
+     RESPONSIVE
+     ============================================================ */
+  @media (max-width: 540px) {
+    .card { padding: 32px 22px 26px; border-radius: 20px; }
+    .answers { grid-template-columns: 1fr; gap: 12px; }
+    .ans { padding: 18px 12px; }
+    .quiz-header { flex-direction: column; align-items: stretch; gap: 10px; }
+    .progress-label { text-align: center; }
+    .quiz-title { text-align: center; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+    /* Ensure intro stays visible when motion is reduced */
+    .intro .pretitle,
+    .intro h1,
+    .intro .tagline,
+    .intro p,
+    .intro .saber-btn { opacity: 1 !important; }
+    .hyperspace { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Background atmosphere -->
+<div class="nebula"></div>
+<div class="star-layer"><canvas id="starsCanvas"></canvas></div>
+
+<!-- Hyperspace opening overlay -->
+<div class="hyperspace" id="hyperspace">
+  <canvas id="hyperCanvas"></canvas>
+  <div class="hyper-flash" id="hyperFlash"></div>
+</div>
+
+<!-- Floating sparkle layer -->
+<div class="fx-layer" id="fxLayer"></div>
+
+<main class="stage">
+
+  <!-- ===== INTRO SCREEN ===== -->
+  <section class="intro" id="intro">
+    <div class="pretitle">A long time ago in a galaxy far, far away…</div>
+    <h1>Star Wars</h1>
+    <div class="tagline">True or False</div>
+    <p>Test your knowledge of the galaxy! Answer 20 questions about Jedi, droids, planets, and the real science of space.</p>
+    <button class="saber-btn" id="startBtn" aria-label="Begin the quiz">
+      <span class="saber-hilt">Begin the Quest</span>
+      <span class="saber-blade" aria-hidden="true"></span>
+    </button>
+  </section>
+
+  <!-- ===== QUIZ SCREEN ===== -->
+  <section class="hidden" id="quiz" style="width:100%; display:flex; flex-direction:column; align-items:center;">
+    <div class="quiz-header">
+      <div class="quiz-title">Star Wars · True or False</div>
+      <div class="progress-wrap">
+        <div class="progress-label">Question <strong id="qNum">1</strong> of <strong id="qTotal">20</strong></div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+    </div>
+
+    <div class="card-wrap">
+      <div class="card" id="card">
+        <div class="card-inner">
+          <div class="q-tag" id="qTag">Question 01</div>
+          <h2 class="question" id="questionText">…</h2>
+          <div class="answers">
+            <button class="ans ans-true"  id="btnTrue"  data-val="true"><span class="icon">✓</span>True</button>
+            <button class="ans ans-false" id="btnFalse" data-val="false"><span class="icon">✕</span>False</button>
+          </div>
+          <div class="feedback" id="feedback">
+            <div class="verdict" id="verdict"></div>
+            <div class="explanation" id="explanation"></div>
+          </div>
+          <div class="next-row" id="nextRow">
+            <button class="next-btn" id="nextBtn">
+              <span id="nextLabel">Next Question</span><span class="arrow">→</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== FINAL SCREEN ===== -->
+  <section class="hidden" id="finalScreen" style="margin: auto 0; max-width: 720px;">
+    <div class="card-wrap">
+      <div class="card">
+        <div class="card-inner">
+          <div class="final">
+            <div class="holo-icon">🌌</div>
+            <h2>Quest Complete</h2>
+            <p class="blurb">You journeyed across the galaxy and learned the truth behind every mystery. May the Force be with you, always.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  /* ============================================================
+     QUESTIONS
+     ============================================================ */
+  const QUESTIONS = [
+    {
+      q: "Luke Skywalker is a Jedi.",
+      a: true,
+      explain: "Yes! Luke Skywalker is one of the most famous Jedi in the galaxy. He was trained by Obi-Wan Kenobi and Yoda."
+    },
+    {
+      q: "Darth Vader is a Sith Lord.",
+      a: true,
+      explain: "Correct! Darth Vader (once known as Anakin Skywalker) is a powerful Sith Lord who serves the dark side of the Force."
+    },
+    {
+      q: "Moons orbit planets.",
+      a: true,
+      explain: "Yes! A moon is a natural object that travels around (orbits) a planet. Earth has one moon — but other planets have many!"
+    },
+    {
+      q: "Jupiter is the closest planet to the Sun.",
+      a: false,
+      explain: "Nope! Mercury is the closest planet to the Sun. Jupiter is the BIGGEST planet, but it's the 5th from the Sun."
+    },
+    {
+      q: "Luke and Han Solo are twins.",
+      a: false,
+      explain: "Tricky! Luke and Princess Leia are the twins. Han Solo is Leia's husband — so he became Luke's brother-in-law!"
+    },
+    {
+      q: "Tatooine has only one sun.",
+      a: false,
+      explain: "False! Tatooine has TWO suns (a binary star system) — a yellow star and a smaller red one. That's why Luke sees a famous double sunset."
+    },
+    {
+      q: "There is no sound in space.",
+      a: true,
+      explain: "Yes! Sound needs something to travel through — like air or water. Space is mostly empty, so even a giant explosion would be totally silent. (That's why those Star Wars space battles wouldn't really make any noise!)"
+    },
+    {
+      q: "Yoda is a Wookiee.",
+      a: false,
+      explain: "Nope! Yoda's species is a mystery — even the creators of Star Wars have never said what species he is. Wookiees are tall and furry, but Yoda is small and green."
+    },
+    {
+      q: "Chewbacca is a Wookiee.",
+      a: true,
+      explain: "Yes! Wookiees are large, furry creatures that walk on two feet. They come from the forest planet Kashyyyk."
+    },
+    {
+      q: "Artemis II landed astronauts on the Moon.",
+      a: false,
+      explain: "Not yet! Artemis II will fly astronauts AROUND the Moon. Artemis IV is now the mission planned to actually LAND people back on the Moon."
+    },
+    {
+      q: "The Millennium Falcon can travel faster than the speed of light.",
+      a: true,
+      explain: "Yes! The Millennium Falcon jumps into 'hyperspace' to zoom faster than light across the galaxy. Han Solo says it 'made the Kessel Run in less than 12 parsecs!'"
+    },
+    {
+      q: "It takes sunlight 8 seconds to reach Earth.",
+      a: false,
+      explain: "It actually takes about 8 MINUTES (not seconds) for sunlight to travel from the Sun to Earth. Light is super fast — but space is HUGE!"
+    },
+    {
+      q: "All Jedi train as children at the Jedi Temple under a master.",
+      a: false,
+      explain: "MOST Jedi were trained that way long ago — but the Jedi Temple was destroyed by Darth Vader. After that, Jedi like Luke had to learn from a single master (like Yoda), and Ezra Bridger learned from Kanan Jarrus (Caleb Dume)."
+    },
+    {
+      q: "Astronauts must meet special requirements to travel to space.",
+      a: true,
+      explain: "Right! Astronauts have to be very healthy, well-trained pilots or scientists, and they usually need special degrees in things like math, science, or engineering."
+    },
+    {
+      q: "Jupiter has the most moons of any planet.",
+      a: false,
+      explain: "Saturn wins! Saturn has more than 270 known moons — the most in our solar system. Moons form when bits of rock and ice clump together while orbiting a planet."
+    },
+    {
+      q: "In Star Wars, there is life on moons.",
+      a: true,
+      explain: "Yes! The cute, furry Ewoks live on the forest moon of Endor. Some other Star Wars moons have life too!"
+    },
+    {
+      q: "Lightsabers have kyber crystals that make the color of the blade.",
+      a: true,
+      explain: "Yes! Each Jedi Apprentice journeys to the icy planet Ilum to find their kyber crystal. The crystal chooses the Jedi — and gives the lightsaber its color!"
+    },
+    {
+      q: "In Star Wars, one government is in charge of the whole galaxy.",
+      a: true,
+      explain: "Usually yes! Whether it's the Galactic Republic, the Empire, or the New Republic, one big government runs the galaxy. Each planet may also have its own smaller government for local affairs."
+    },
+    {
+      q: "Luke Skywalker rules the galaxy.",
+      a: false,
+      explain: "Nope! Luke is a Jedi hero, not a ruler. The big leaders of the galaxy are villains like Emperor Palpatine, Supreme Leader Snoke, and Supreme Leader Kylo Ren."
+    },
+    {
+      q: "Mustafar is a lava planet where Obi-Wan and Anakin had a duel.",
+      a: true,
+      explain: "Yes! Mustafar is covered in fiery lava. Obi-Wan Kenobi and Anakin Skywalker had their famous, dramatic lightsaber duel there."
+    }
+  ];
+
+  /* ============================================================
+     HYPERSPACE TRANSITION (intro → first question)
+     ============================================================ */
+  let _hyperRunning = false;
+  function runHyperspace(onDone) {
+    if (_hyperRunning) return;
+    _hyperRunning = true;
+
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const overlay = document.getElementById('hyperspace');
+    if (reduce) {
+      onDone();
+      _hyperRunning = false;
+      return;
+    }
+
+    overlay.classList.remove('done');
+    overlay.classList.add('active');
+
+    const c = document.getElementById('hyperCanvas');
+    const ctx = c.getContext('2d');
+    let w, h, dpr;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = c.width  = window.innerWidth  * dpr;
+      h = c.height = window.innerHeight * dpr;
+      c.style.width  = window.innerWidth  + 'px';
+      c.style.height = window.innerHeight + 'px';
+    }
+    resize();
+    window.addEventListener('resize', resize);
+    // Clear any prior frame so reuse looks clean
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, w, h);
+    document.getElementById('hyperFlash').classList.remove('flash');
+
+    // Each streak shoots radially outward from center
+    const STREAK_COUNT = 240;
+    const streaks = Array.from({ length: STREAK_COUNT }, () => ({
+      angle:     Math.random() * Math.PI * 2,
+      startOff:  Math.random() * 30 + 4,         // initial radial offset
+      speed:     0.7 + Math.random() * 1.6,      // multiplier on travel
+      tail:      0.10 + Math.random() * 0.30,    // trail length factor
+      birth:     Math.random() * 0.35,           // staggered birth (0..0.35 of total)
+      warm:      Math.random() < 0.04            // a few warm/yellow streaks
+    }));
+
+    const DURATION = 1500; // ms total hyperspace
+    const start = performance.now();
+
+    function frame(now) {
+      const elapsed = now - start;
+      const t = Math.min(elapsed / DURATION, 1);
+
+      // Fade trails by drawing a translucent black rect (motion blur effect)
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.fillRect(0, 0, w, h);
+
+      const cx = w / 2, cy = h / 2;
+      const maxR = Math.sqrt(cx * cx + cy * cy) * 1.2;
+
+      // Acceleration: slow start, fast finish, then snap
+      const accel = t < 0.92 ? Math.pow(t / 0.92, 2.2) : 1;
+
+      ctx.lineCap = 'round';
+      for (const s of streaks) {
+        const localT = Math.max(0, (t - s.birth) / (1 - s.birth));
+        if (localT <= 0) continue;
+        const localAccel = localT < 0.92 ? Math.pow(localT / 0.92, 2.2) : 1;
+
+        const headDist = s.startOff + localAccel * maxR * s.speed;
+        const tailDist = Math.max(s.startOff, headDist - maxR * s.tail * (0.4 + localAccel));
+
+        const cosA = Math.cos(s.angle), sinA = Math.sin(s.angle);
+        const x1 = cx + cosA * headDist;
+        const y1 = cy + sinA * headDist;
+        const x2 = cx + cosA * tailDist;
+        const y2 = cy + sinA * tailDist;
+
+        // Brightness ramps up with acceleration
+        const a = Math.min(0.25 + localAccel * 1.1, 1);
+        const color = s.warm
+          ? `rgba(255, 232, 150, ${a})`
+          : `rgba(255, 255, 255, ${a})`;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = (0.8 + accel * 1.6) * dpr;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+
+      if (t < 1) {
+        requestAnimationFrame(frame);
+      } else {
+        // White flash, swap to quiz behind the overlay, then fade overlay out
+        document.getElementById('hyperFlash').classList.add('flash');
+        setTimeout(() => {
+          // Reveal what's underneath while still mostly covered by the flash
+          onDone();
+          // Begin overlay fade-out
+          overlay.classList.remove('active');
+          overlay.classList.add('done');
+          setTimeout(() => {
+            window.removeEventListener('resize', resize);
+            _hyperRunning = false;
+          }, 750);
+        }, 120);
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ============================================================
+     STARFIELD CANVAS
+     ============================================================ */
+  (function starfield() {
+    const c = document.getElementById('starsCanvas');
+    const ctx = c.getContext('2d');
+    let stars = [];
+    let w, h, dpr;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = c.width  = window.innerWidth  * dpr;
+      h = c.height = window.innerHeight * dpr;
+      c.style.width  = window.innerWidth  + 'px';
+      c.style.height = window.innerHeight + 'px';
+      const count = Math.floor((window.innerWidth * window.innerHeight) / 4000);
+      stars = Array.from({length: count}, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: (Math.random() * 1.4 + 0.2) * dpr,
+        tw: Math.random() * Math.PI * 2,    // twinkle phase
+        sp: 0.005 + Math.random() * 0.02,   // twinkle speed
+        layer: Math.random()                // 0..1 (depth)
+      }));
+    }
+    function draw(t) {
+      ctx.clearRect(0, 0, w, h);
+      for (const s of stars) {
+        const a = 0.4 + 0.6 * Math.abs(Math.sin(s.tw + t * s.sp));
+        ctx.globalAlpha = a * (0.4 + s.layer * 0.6);
+        ctx.fillStyle = s.layer > 0.92 ? '#ffe8a8' : '#ffffff';
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(draw);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+    requestAnimationFrame(draw);
+  })();
+
+  /* ============================================================
+     QUIZ STATE & ELEMENTS
+     ============================================================ */
+  const els = {
+    intro:        document.getElementById('intro'),
+    quiz:         document.getElementById('quiz'),
+    finalScreen:  document.getElementById('finalScreen'),
+    startBtn:     document.getElementById('startBtn'),
+    qNum:         document.getElementById('qNum'),
+    qTotal:       document.getElementById('qTotal'),
+    qTag:         document.getElementById('qTag'),
+    questionText: document.getElementById('questionText'),
+    btnTrue:      document.getElementById('btnTrue'),
+    btnFalse:     document.getElementById('btnFalse'),
+    feedback:     document.getElementById('feedback'),
+    verdict:      document.getElementById('verdict'),
+    explanation:  document.getElementById('explanation'),
+    nextRow:      document.getElementById('nextRow'),
+    nextBtn:      document.getElementById('nextBtn'),
+    nextLabel:    document.getElementById('nextLabel'),
+    progressFill: document.getElementById('progressFill'),
+    card:         document.getElementById('card'),
+    fxLayer:      document.getElementById('fxLayer'),
+  };
+
+  let current = 0;
+  let answered = false;
+  let lastAnswer = null; // tracks the most recently picked answer for the current question
+
+  els.qTotal.textContent = QUESTIONS.length;
+
+  // Reveal the intro elements with their staggered entrance on page load
+  els.intro.classList.add('animate');
+
+  /* ============================================================
+     SCREEN TRANSITIONS
+     ============================================================ */
+  function showIntro() {
+    els.intro.classList.remove('hidden');
+    els.quiz.classList.add('hidden');
+    els.finalScreen.classList.add('hidden');
+  }
+  function showQuiz() {
+    els.intro.classList.add('hidden');
+    els.quiz.classList.remove('hidden');
+    els.finalScreen.classList.add('hidden');
+  }
+  function showFinal() {
+    els.quiz.classList.add('hidden');
+    els.finalScreen.classList.remove('hidden');
+    // celebratory sparkle burst
+    burstSparkles(40);
+  }
+
+  /* ============================================================
+     RENDERING
+     ============================================================ */
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function renderQuestion() {
+    answered = false;
+    lastAnswer = null;
+    const q = QUESTIONS[current];
+    els.qNum.textContent = current + 1;
+    els.qTag.textContent = `Question ${pad2(current + 1)}`;
+    els.questionText.textContent = q.q;
+
+    // Reset answer buttons
+    [els.btnTrue, els.btnFalse].forEach(b => {
+      b.disabled = false;
+      b.classList.remove('is-correct', 'is-wrong');
+    });
+
+    // Reset feedback panel
+    els.feedback.classList.remove('visible', 'correct', 'wrong');
+    els.nextRow.classList.remove('visible');
+    els.verdict.textContent = '';
+    els.explanation.textContent = '';
+
+    // Update progress (fills as you ANSWER, so use current/total)
+    const pct = (current / QUESTIONS.length) * 100;
+    els.progressFill.style.width = pct + '%';
+
+    // Re-trigger card entrance animation
+    els.card.classList.remove('exiting');
+    els.card.style.animation = 'none';
+    void els.card.offsetWidth; // reflow
+    els.card.style.animation = '';
+
+    // Update next button label
+    els.nextLabel.textContent = (current === QUESTIONS.length - 1) ? 'See Results' : 'Next Question';
+  }
+
+  /* ============================================================
+     ANSWER HANDLER
+     ============================================================ */
+  function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  function answer(userAnswer) {
+    // Allow changing the answer (e.g. if a wrong key was pressed by mistake)
+    if (answered && lastAnswer === userAnswer) return; // no-op if same pick
+
+    const q = QUESTIONS[current];
+    const isCorrect = userAnswer === q.a;
+    const isFirstAnswer = !answered;
+
+    answered = true;
+    lastAnswer = userAnswer;
+
+    const pickedBtn  = userAnswer ? els.btnTrue  : els.btnFalse;
+    const correctBtn = q.a        ? els.btnTrue  : els.btnFalse;
+
+    // Clear any prior visual state on both buttons so we can re-trigger animations
+    [els.btnTrue, els.btnFalse].forEach(b => b.classList.remove('is-correct', 'is-wrong'));
+    // Force reflow so re-added animation classes restart cleanly
+    void els.card.offsetWidth;
+
+    // Reset feedback color classes (but keep panel visible if it already was)
+    els.feedback.classList.remove('correct', 'wrong');
+
+    if (isCorrect) {
+      pickedBtn.classList.add('is-correct');
+      els.feedback.classList.add('visible', 'correct');
+      els.verdict.innerHTML = '<span>✦</span> ' + pickRandom([
+        'Correct!',
+        'Spot on!',
+        'You used the Force!',
+        'Nailed it!',
+        'The Force is strong!'
+      ]);
+      // Only sparkle on the first try — not every time the user toggles
+      if (isFirstAnswer) burstSparkles(14);
+    } else {
+      pickedBtn.classList.add('is-wrong');
+      correctBtn.classList.add('is-correct');
+      els.feedback.classList.add('visible', 'wrong');
+      const correctLabel = q.a ? 'TRUE' : 'FALSE';
+      els.verdict.innerHTML = '<span>✕</span> ' + pickRandom([
+        `Not quite — the answer was ${correctLabel}.`,
+        `So close! It was ${correctLabel}.`,
+        `Almost — the answer was ${correctLabel}.`
+      ]);
+    }
+    els.explanation.textContent = q.explain;
+
+    // Advance progress only on the first answer for this question
+    if (isFirstAnswer) {
+      const pct = ((current + 1) / QUESTIONS.length) * 100;
+      els.progressFill.style.width = pct + '%';
+      // Reveal next button after a beat
+      setTimeout(() => els.nextRow.classList.add('visible'), 250);
+    }
+  }
+
+  function nextQuestion() {
+    if (current >= QUESTIONS.length - 1) {
+      // Animate card exit then show final
+      els.card.classList.add('exiting');
+      setTimeout(showFinal, 320);
+      return;
+    }
+    // Animate card exit, then advance
+    els.card.classList.add('exiting');
+    setTimeout(() => {
+      current++;
+      renderQuestion();
+    }, 320);
+  }
+
+  /* ============================================================
+     SPARKLE EFFECTS
+     ============================================================ */
+  const SPARK_GLYPHS = ['✦', '✧', '⭐', '✨', '·'];
+  function burstSparkles(n) {
+    const rect = els.card.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top  + rect.height / 2;
+    for (let i = 0; i < n; i++) {
+      const s = document.createElement('div');
+      s.className = 'spark';
+      s.textContent = pickRandom(SPARK_GLYPHS);
+      const dx = (Math.random() - 0.5) * 320;
+      const startX = cx + (Math.random() - 0.5) * 120;
+      const startY = cy + (Math.random() - 0.3) * 120;
+      s.style.left = startX + 'px';
+      s.style.top  = startY + 'px';
+      s.style.setProperty('--dx', dx + 'px');
+      s.style.color = pickRandom(['#ffe81f', '#ffffff', '#fff7a8', '#4ec9ff']);
+      s.style.fontSize = (1 + Math.random() * 1.2) + 'rem';
+      s.style.animationDelay = (Math.random() * 0.15) + 's';
+      els.fxLayer.appendChild(s);
+      setTimeout(() => s.remove(), 1800);
+    }
+  }
+
+  /* ============================================================
+     EVENT BINDINGS
+     ============================================================ */
+  els.startBtn.addEventListener('click', () => {
+    if (_hyperRunning) return;
+    els.startBtn.classList.add('ignited');
+    // Let the saber blade fully extend before punching it into hyperspace
+    setTimeout(() => {
+      runHyperspace(() => {
+        current = 0;
+        showQuiz();
+        renderQuestion();
+      });
+    }, 380);
+  });
+
+  els.btnTrue.addEventListener('click',  () => answer(true));
+  els.btnFalse.addEventListener('click', () => answer(false));
+  els.nextBtn.addEventListener('click', nextQuestion);
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    const key = e.key.toLowerCase();
+    // Intro screen
+    if (!els.intro.classList.contains('hidden')) {
+      if (key === 'enter' || key === ' ') {
+        e.preventDefault();
+        els.startBtn.click();
+      }
+      return;
+    }
+    // Final screen — no actions, just absorb keys
+    if (!els.finalScreen.classList.contains('hidden')) {
+      return;
+    }
+    // Quiz screen — T/F always work (allow correcting a misclick)
+    if (key === 't') {
+      els.btnTrue.click();
+    } else if (key === 'f') {
+      els.btnFalse.click();
+    } else if (answered && (key === 'enter' || key === ' ')) {
+      e.preventDefault();
+      els.nextBtn.click();
+    }
+  });
+</script>
+
+</body>
+</html>
